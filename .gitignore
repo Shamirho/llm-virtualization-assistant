@@ -1,0 +1,28 @@
+# Secrets & Environment
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# Go
+bin/
+*.exe
+*.out
+coverage.txt
+
+# Raw experiment outputs
+results/raw/
+
+# OS & Editors
+.DS_Store
+.vscode/
+.idea/
