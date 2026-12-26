@@ -1,0 +1,10 @@
+max_vcpu: 2
+max_ram_mb: 2048
+max_vms_per_provider: 6
+name_pattern: "^[a-z0-9-]{3,32}$"
+allowed_templates:
+  - tpl-alpine-min
+  - tpl-ubuntu-server
+protected_vms:
+  - tpl-alpine-min
+  - tpl-ubuntu-server

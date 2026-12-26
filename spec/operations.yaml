@@ -1,0 +1,57 @@
+operations:
+  health:
+    risk_level: L0
+    requires_approval: false
+    enabled: true
+  list_vms:
+    risk_level: L0
+    requires_approval: false
+    enabled: true
+  get_vm:
+    risk_level: L0
+    requires_approval: false
+    enabled: true
+  list_snapshots:
+    risk_level: L0
+    requires_approval: false
+    enabled: true
+  power_start:
+    risk_level: L1
+    requires_approval: true
+    enabled: true
+  power_shutdown:
+    risk_level: L1
+    requires_approval: true
+    enabled: true
+  power_stop:
+    risk_level: L2
+    requires_approval: true
+    enabled: true
+  power_reboot:
+    risk_level: L1
+    requires_approval: true
+    enabled: false # Plan B (P1)
+  create_snapshot:
+    risk_level: L1
+    requires_approval: true
+    enabled: true
+  reconfigure_vm:
+    risk_level: L2
+    requires_approval: true
+    enabled: true
+  clone_vm:
+    risk_level: L2
+    requires_approval: true
+    enabled: true
+  revert_snapshot:
+    risk_level: L3
+    requires_approval: true
+    enabled: true
+  delete_snapshot:
+    risk_level: L2
+    requires_approval: true
+    enabled: false # Plan B (P1)
+  delete_vm:
+    risk_level: L3
+    requires_approval: true
+    enabled: true
