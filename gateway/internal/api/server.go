@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -41,6 +42,7 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("GET /v1/healthz", s.handleHealthz)
 	s.mux.HandleFunc("GET /v1/{provider}/vms", s.handleListVMs)
 	s.mux.HandleFunc("GET /v1/{provider}/vms/{id}", s.handleGetVM)
+	s.mux.HandleFunc("POST /v1/{provider}/vms/{id}/power", s.handlePower)
 }
 
 // handleListVMs لیست VMهای هایپروایزر انتخاب‌شده را برمی‌گرداند (سطح خطر L0).
@@ -230,4 +232,61 @@ func generateRequestID() string {
 		return "req-fallback"
 	}
 	return hex.EncodeToString(b[:])
+}
+
+type powerRequest struct {
+	Action provider.PowerAction `json:"action"`
+}
+
+func (s *Server) opTimeout() time.Duration {
+	if s.cfg != nil && s.cfg.Server.DefaultTimeout > 0 {
+		return s.cfg.Server.DefaultTimeout
+	}
+	return 120 * time.Second
+}
+
+// handlePower عملیات تغییر وضعیت توان VM را اجرا می‌کند (POST /v1/{provider}/vms/{id}/power).
+func (s *Server) handlePower(w http.ResponseWriter, r *http.Request) {
+	start := time.Now()
+	reqID := RequestIDFromContext(r.Context())
+	provName := r.PathValue("provider")
+	vmID := r.PathValue("id")
+
+	p, err := s.registry.Get(provName)
+	if err != nil {
+		writeError(w, reqID, err, nil, time.Since(start).Milliseconds())
+		return
+	}
+
+	var body powerRequest
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeError(w, reqID, provider.NewError(provider.ErrPolicyDenied, "invalid JSON request body", false, err), nil, time.Since(start).Milliseconds())
+		return
+	}
+
+	switch body.Action {
+	case provider.ActionStart, provider.ActionShutdown, provider.ActionStop, provider.ActionReboot:
+		// معتبر
+	default:
+		writeError(w, reqID, provider.NewError(provider.ErrPolicyDenied, "action must be one of: start, shutdown, stop, reboot", false, nil), nil, time.Since(start).Milliseconds())
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), s.opTimeout())
+	defer cancel()
+
+	res, err := p.Power(ctx, vmID, body.Action)
+	if err != nil {
+		s.logger.Warn("provider power operation failed",
+			"request_id", reqID,
+			"provider", provName,
+			"vm_id", vmID,
+			"action", body.Action,
+			"error", err,
+		)
+		writeError(w, reqID, err, nil, time.Since(start).Milliseconds())
+		return
+	}
+
+	writeOpResult(w, reqID, res, time.Since(start).Milliseconds())
 }

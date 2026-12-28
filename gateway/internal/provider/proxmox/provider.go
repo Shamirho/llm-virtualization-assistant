@@ -181,9 +181,12 @@ func (p *Provider) CloneVM(context.Context, provider.CloneRequest) (*provider.Op
 func (p *Provider) Reconfigure(context.Context, string, provider.ResourceSpec) (*provider.OpResult, error) {
 	return nil, provider.NewError(provider.ErrInternal, "not implemented yet", false, nil)
 }
-func (p *Provider) Power(context.Context, string, provider.PowerAction) (*provider.OpResult, error) {
-	return nil, provider.NewError(provider.ErrInternal, "not implemented yet", false, nil)
-}
+
+/*
+	func (p *Provider) Power(context.Context, string, provider.PowerAction) (*provider.OpResult, error) {
+		return nil, provider.NewError(provider.ErrInternal, "not implemented yet", false, nil)
+	}
+*/
 func (p *Provider) CreateSnapshot(context.Context, string, provider.SnapshotRequest) (*provider.OpResult, error) {
 	return nil, provider.NewError(provider.ErrInternal, "not implemented yet", false, nil)
 }
