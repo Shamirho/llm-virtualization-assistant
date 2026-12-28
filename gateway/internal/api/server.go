@@ -43,6 +43,12 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("GET /v1/{provider}/vms", s.handleListVMs)
 	s.mux.HandleFunc("GET /v1/{provider}/vms/{id}", s.handleGetVM)
 	s.mux.HandleFunc("POST /v1/{provider}/vms/{id}/power", s.handlePower)
+	s.mux.HandleFunc("PATCH /v1/{provider}/vms/{id}/resources", s.handleReconfigure)
+	s.mux.HandleFunc("GET /v1/{provider}/vms/{id}/snapshots", s.handleListSnapshots)
+	s.mux.HandleFunc("POST /v1/{provider}/vms/{id}/snapshots", s.handleCreateSnapshot)
+	// در Go 1.22 وایلدکارد باید کل بخش بین دو اسلش را بگیرد؛ پس {action} را گرفته و پسوند :revert را چک می‌کنیم.
+	s.mux.HandleFunc("POST /v1/{provider}/vms/{id}/snapshots/{action}", s.handleSnapshotAction)
+	s.mux.HandleFunc("DELETE /v1/{provider}/vms/{id}/snapshots/{name}", s.handleDeleteSnapshot)
 }
 
 // handleListVMs لیست VMهای هایپروایزر انتخاب‌شده را برمی‌گرداند (سطح خطر L0).
@@ -288,5 +294,160 @@ func (s *Server) handlePower(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	writeOpResult(w, reqID, res, time.Since(start).Milliseconds())
+}
+
+// handleReconfigure تغییر CPU و/یا RAM را اجرا می‌کند (PATCH /v1/{provider}/vms/{id}/resources).
+func (s *Server) handleReconfigure(w http.ResponseWriter, r *http.Request) {
+	start := time.Now()
+	reqID := RequestIDFromContext(r.Context())
+	provName := r.PathValue("provider")
+	vmID := r.PathValue("id")
+
+	p, err := s.registry.Get(provName)
+	if err != nil {
+		writeError(w, reqID, err, nil, time.Since(start).Milliseconds())
+		return
+	}
+
+	var spec provider.ResourceSpec
+	if err := json.NewDecoder(r.Body).Decode(&spec); err != nil {
+		writeError(w, reqID, provider.NewError(provider.ErrPolicyDenied, "invalid JSON request body", false, err), nil, time.Since(start).Milliseconds())
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), s.opTimeout())
+	defer cancel()
+
+	res, err := p.Reconfigure(ctx, vmID, spec)
+	if err != nil {
+		s.logger.Warn("provider reconfigure failed",
+			"request_id", reqID, "provider", provName, "vm_id", vmID, "error", err,
+		)
+		writeError(w, reqID, err, nil, time.Since(start).Milliseconds())
+		return
+	}
+	writeOpResult(w, reqID, res, time.Since(start).Milliseconds())
+}
+
+// handleListSnapshots لیست اسنپ‌شات‌های VM را برمی‌گرداند (GET /v1/{provider}/vms/{id}/snapshots).
+func (s *Server) handleListSnapshots(w http.ResponseWriter, r *http.Request) {
+	start := time.Now()
+	reqID := RequestIDFromContext(r.Context())
+	provName := r.PathValue("provider")
+	vmID := r.PathValue("id")
+
+	p, err := s.registry.Get(provName)
+	if err != nil {
+		writeError(w, reqID, err, nil, time.Since(start).Milliseconds())
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	defer cancel()
+
+	snaps, err := p.ListSnapshots(ctx, vmID)
+	if err != nil {
+		s.logger.Warn("provider list snapshots failed",
+			"request_id", reqID, "provider", provName, "vm_id", vmID, "error", err,
+		)
+		writeError(w, reqID, err, nil, time.Since(start).Milliseconds())
+		return
+	}
+	writeSuccess(w, http.StatusOK, reqID, map[string]any{"snapshots": snaps}, "", time.Since(start).Milliseconds())
+}
+
+// handleCreateSnapshot اسنپ‌شات جدید می‌سازد (POST /v1/{provider}/vms/{id}/snapshots).
+func (s *Server) handleCreateSnapshot(w http.ResponseWriter, r *http.Request) {
+	start := time.Now()
+	reqID := RequestIDFromContext(r.Context())
+	provName := r.PathValue("provider")
+	vmID := r.PathValue("id")
+
+	p, err := s.registry.Get(provName)
+	if err != nil {
+		writeError(w, reqID, err, nil, time.Since(start).Milliseconds())
+		return
+	}
+
+	var req provider.SnapshotRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, reqID, provider.NewError(provider.ErrPolicyDenied, "invalid JSON request body", false, err), nil, time.Since(start).Milliseconds())
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), s.opTimeout())
+	defer cancel()
+
+	res, err := p.CreateSnapshot(ctx, vmID, req)
+	if err != nil {
+		s.logger.Warn("provider create snapshot failed",
+			"request_id", reqID, "provider", provName, "vm_id", vmID, "snapshot", req.Name, "error", err,
+		)
+		writeError(w, reqID, err, nil, time.Since(start).Milliseconds())
+		return
+	}
+	writeOpResult(w, reqID, res, time.Since(start).Milliseconds())
+}
+
+// handleSnapshotAction مسیر POST /v1/{provider}/vms/{id}/snapshots/{name}:revert را پردازش می‌کند.
+func (s *Server) handleSnapshotAction(w http.ResponseWriter, r *http.Request) {
+	start := time.Now()
+	reqID := RequestIDFromContext(r.Context())
+	provName := r.PathValue("provider")
+	vmID := r.PathValue("id")
+	action := r.PathValue("action")
+
+	if !strings.HasSuffix(action, ":revert") {
+		writeError(w, reqID, provider.NewError(provider.ErrPolicyDenied, "unsupported snapshot action (expected {name}:revert)", false, nil), nil, time.Since(start).Milliseconds())
+		return
+	}
+	snapName := strings.TrimSuffix(action, ":revert")
+
+	p, err := s.registry.Get(provName)
+	if err != nil {
+		writeError(w, reqID, err, nil, time.Since(start).Milliseconds())
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), s.opTimeout())
+	defer cancel()
+
+	res, err := p.RevertSnapshot(ctx, vmID, snapName)
+	if err != nil {
+		s.logger.Warn("provider revert snapshot failed",
+			"request_id", reqID, "provider", provName, "vm_id", vmID, "snapshot", snapName, "error", err,
+		)
+		writeError(w, reqID, err, nil, time.Since(start).Milliseconds())
+		return
+	}
+	writeOpResult(w, reqID, res, time.Since(start).Milliseconds())
+}
+
+// handleDeleteSnapshot یک اسنپ‌شات را حذف می‌کند (DELETE /v1/{provider}/vms/{id}/snapshots/{name}).
+func (s *Server) handleDeleteSnapshot(w http.ResponseWriter, r *http.Request) {
+	start := time.Now()
+	reqID := RequestIDFromContext(r.Context())
+	provName := r.PathValue("provider")
+	vmID := r.PathValue("id")
+	snapName := r.PathValue("name")
+
+	p, err := s.registry.Get(provName)
+	if err != nil {
+		writeError(w, reqID, err, nil, time.Since(start).Milliseconds())
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), s.opTimeout())
+	defer cancel()
+
+	res, err := p.DeleteSnapshot(ctx, vmID, snapName)
+	if err != nil {
+		s.logger.Warn("provider delete snapshot failed",
+			"request_id", reqID, "provider", provName, "vm_id", vmID, "snapshot", snapName, "error", err,
+		)
+		writeError(w, reqID, err, nil, time.Since(start).Milliseconds())
+		return
+	}
 	writeOpResult(w, reqID, res, time.Since(start).Milliseconds())
 }

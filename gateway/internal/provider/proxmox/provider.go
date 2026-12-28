@@ -178,27 +178,32 @@ func mapError(err error, fallbackMsg string) error {
 func (p *Provider) CloneVM(context.Context, provider.CloneRequest) (*provider.OpResult, error) {
 	return nil, provider.NewError(provider.ErrInternal, "not implemented yet", false, nil)
 }
-func (p *Provider) Reconfigure(context.Context, string, provider.ResourceSpec) (*provider.OpResult, error) {
-	return nil, provider.NewError(provider.ErrInternal, "not implemented yet", false, nil)
-}
 
 /*
+	func (p *Provider) Reconfigure(context.Context, string, provider.ResourceSpec) (*provider.OpResult, error) {
+		return nil, provider.NewError(provider.ErrInternal, "not implemented yet", false, nil)
+	}
+
 	func (p *Provider) Power(context.Context, string, provider.PowerAction) (*provider.OpResult, error) {
 		return nil, provider.NewError(provider.ErrInternal, "not implemented yet", false, nil)
 	}
+
+	func (p *Provider) CreateSnapshot(context.Context, string, provider.SnapshotRequest) (*provider.OpResult, error) {
+		return nil, provider.NewError(provider.ErrInternal, "not implemented yet", false, nil)
+	}
+
+	func (p *Provider) ListSnapshots(context.Context, string) ([]provider.Snapshot, error) {
+		return nil, provider.NewError(provider.ErrInternal, "not implemented yet", false, nil)
+	}
+
+	func (p *Provider) RevertSnapshot(context.Context, string, string) (*provider.OpResult, error) {
+		return nil, provider.NewError(provider.ErrInternal, "not implemented yet", false, nil)
+	}
+
+	func (p *Provider) DeleteSnapshot(context.Context, string, string) (*provider.OpResult, error) {
+		return nil, provider.NewError(provider.ErrInternal, "not implemented yet", false, nil)
+	}
 */
-func (p *Provider) CreateSnapshot(context.Context, string, provider.SnapshotRequest) (*provider.OpResult, error) {
-	return nil, provider.NewError(provider.ErrInternal, "not implemented yet", false, nil)
-}
-func (p *Provider) ListSnapshots(context.Context, string) ([]provider.Snapshot, error) {
-	return nil, provider.NewError(provider.ErrInternal, "not implemented yet", false, nil)
-}
-func (p *Provider) RevertSnapshot(context.Context, string, string) (*provider.OpResult, error) {
-	return nil, provider.NewError(provider.ErrInternal, "not implemented yet", false, nil)
-}
-func (p *Provider) DeleteSnapshot(context.Context, string, string) (*provider.OpResult, error) {
-	return nil, provider.NewError(provider.ErrInternal, "not implemented yet", false, nil)
-}
 func (p *Provider) DeleteVM(context.Context, string) (*provider.OpResult, error) {
 	return nil, provider.NewError(provider.ErrInternal, "not implemented yet", false, nil)
 }
