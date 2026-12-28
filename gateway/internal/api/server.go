@@ -49,6 +49,9 @@ func (s *Server) registerRoutes() {
 	// در Go 1.22 وایلدکارد باید کل بخش بین دو اسلش را بگیرد؛ پس {action} را گرفته و پسوند :revert را چک می‌کنیم.
 	s.mux.HandleFunc("POST /v1/{provider}/vms/{id}/snapshots/{action}", s.handleSnapshotAction)
 	s.mux.HandleFunc("DELETE /v1/{provider}/vms/{id}/snapshots/{name}", s.handleDeleteSnapshot)
+
+	s.mux.HandleFunc("POST /v1/{provider}/vms:clone", s.handleCloneVM)
+	s.mux.HandleFunc("DELETE /v1/{provider}/vms/{id}", s.handleDeleteVM)
 }
 
 // handleListVMs لیست VMهای هایپروایزر انتخاب‌شده را برمی‌گرداند (سطح خطر L0).
@@ -449,5 +452,73 @@ func (s *Server) handleDeleteSnapshot(w http.ResponseWriter, r *http.Request) {
 		writeError(w, reqID, err, nil, time.Since(start).Milliseconds())
 		return
 	}
+	writeOpResult(w, reqID, res, time.Since(start).Milliseconds())
+}
+
+func (s *Server) cloneTimeout() time.Duration {
+	if s.cfg != nil && s.cfg.Server.CloneTimeout > 0 {
+		return s.cfg.Server.CloneTimeout
+	}
+	return 300 * time.Second
+}
+
+// handleCloneVM کلون از Template را با Timeout سیصد ثانیه اجرا می‌کند (POST /v1/{provider}/vms:clone).
+func (s *Server) handleCloneVM(w http.ResponseWriter, r *http.Request) {
+	start := time.Now()
+	reqID := RequestIDFromContext(r.Context())
+	provName := r.PathValue("provider")
+
+	p, err := s.registry.Get(provName)
+	if err != nil {
+		writeError(w, reqID, err, nil, time.Since(start).Milliseconds())
+		return
+	}
+
+	var req provider.CloneRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, reqID, provider.NewError(provider.ErrPolicyDenied, "invalid JSON request body", false, err), nil, time.Since(start).Milliseconds())
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), s.cloneTimeout())
+	defer cancel()
+
+	res, err := p.CloneVM(ctx, req)
+	if err != nil {
+		s.logger.Warn("provider clone vm failed",
+			"request_id", reqID, "provider", provName, "template", req.Template, "name", req.Name, "error", err,
+		)
+		writeError(w, reqID, err, nil, time.Since(start).Milliseconds())
+		return
+	}
+
+	writeOpResultStatus(w, http.StatusCreated, reqID, res, time.Since(start).Milliseconds())
+}
+
+// handleDeleteVM یک ماشین مجازی خاموش را حذف می‌کند (DELETE /v1/{provider}/vms/{id}).
+func (s *Server) handleDeleteVM(w http.ResponseWriter, r *http.Request) {
+	start := time.Now()
+	reqID := RequestIDFromContext(r.Context())
+	provName := r.PathValue("provider")
+	vmID := r.PathValue("id")
+
+	p, err := s.registry.Get(provName)
+	if err != nil {
+		writeError(w, reqID, err, nil, time.Since(start).Milliseconds())
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), s.opTimeout())
+	defer cancel()
+
+	res, err := p.DeleteVM(ctx, vmID)
+	if err != nil {
+		s.logger.Warn("provider delete vm failed",
+			"request_id", reqID, "provider", provName, "vm_id", vmID, "error", err,
+		)
+		writeError(w, reqID, err, nil, time.Since(start).Milliseconds())
+		return
+	}
+
 	writeOpResult(w, reqID, res, time.Since(start).Milliseconds())
 }

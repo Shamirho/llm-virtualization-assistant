@@ -46,7 +46,7 @@ func (p *Provider) CreateSnapshot(ctx context.Context, id string, req provider.S
 	if err != nil {
 		return nil, err
 	}
-	if mvm.Summary.Config.Template {
+	if p.isTemplate(mvm.Summary.Config.Name, mvm.Summary.Config.Template) {
 		return nil, provider.NewError(provider.ErrInvalidState, "cannot create snapshot on a template", false, nil)
 	}
 
@@ -74,7 +74,7 @@ func (p *Provider) RevertSnapshot(ctx context.Context, id, name string) (*provid
 	if err != nil {
 		return nil, err
 	}
-	if mvm.Summary.Config.Template {
+	if p.isTemplate(mvm.Summary.Config.Name, mvm.Summary.Config.Template) {
 		return nil, provider.NewError(provider.ErrInvalidState, "cannot revert snapshot on a template", false, nil)
 	}
 
@@ -102,7 +102,7 @@ func (p *Provider) DeleteSnapshot(ctx context.Context, id, name string) (*provid
 	if err != nil {
 		return nil, err
 	}
-	if mvm.Summary.Config.Template {
+	if p.isTemplate(mvm.Summary.Config.Name, mvm.Summary.Config.Template) {
 		return nil, provider.NewError(provider.ErrInvalidState, "cannot delete snapshot on a template", false, nil)
 	}
 

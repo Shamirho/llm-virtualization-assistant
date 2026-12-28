@@ -165,6 +165,15 @@ func mapError(err error, fallbackMsg string) error {
 	switch {
 	case strings.Contains(msg, "does not exist") || strings.Contains(msg, "404"):
 		return provider.NewError(provider.ErrVMNotFound, fallbackMsg, false, err)
+	case strings.Contains(msg, "already exists"):
+		return provider.NewError(provider.ErrNameConflict, fallbackMsg, false, err)
+	case strings.Contains(msg, "is running") ||
+		strings.Contains(msg, "not running") ||
+		strings.Contains(msg, "can't lock") ||
+		strings.Contains(msg, "is locked") ||
+		strings.Contains(msg, "not a template") ||
+		strings.Contains(msg, "is a template"):
+		return provider.NewError(provider.ErrInvalidState, fallbackMsg, false, err)
 	case strings.Contains(msg, "401") || strings.Contains(msg, "403") || strings.Contains(msg, "permission"):
 		return provider.NewError(provider.ErrAuthFailed, "proxmox authentication or permission failed", false, err)
 	case strings.Contains(msg, "connection refused") || strings.Contains(msg, "no such host") || strings.Contains(msg, "i/o timeout"):
@@ -174,12 +183,13 @@ func mapError(err error, fallbackMsg string) error {
 	}
 }
 
-// متدهای زیر در قدم‌های ۵ تا ۷ پیاده‌سازی می‌شوند.
-func (p *Provider) CloneVM(context.Context, provider.CloneRequest) (*provider.OpResult, error) {
-	return nil, provider.NewError(provider.ErrInternal, "not implemented yet", false, nil)
-}
-
 /*
+// متدهای زیر در قدم‌های ۵ تا ۷ پیاده‌سازی می‌شوند.
+
+	func (p *Provider) CloneVM(context.Context, provider.CloneRequest) (*provider.OpResult, error) {
+		return nil, provider.NewError(provider.ErrInternal, "not implemented yet", false, nil)
+	}
+
 	func (p *Provider) Reconfigure(context.Context, string, provider.ResourceSpec) (*provider.OpResult, error) {
 		return nil, provider.NewError(provider.ErrInternal, "not implemented yet", false, nil)
 	}
@@ -203,7 +213,9 @@ func (p *Provider) CloneVM(context.Context, provider.CloneRequest) (*provider.Op
 	func (p *Provider) DeleteSnapshot(context.Context, string, string) (*provider.OpResult, error) {
 		return nil, provider.NewError(provider.ErrInternal, "not implemented yet", false, nil)
 	}
-*/
+
 func (p *Provider) DeleteVM(context.Context, string) (*provider.OpResult, error) {
 	return nil, provider.NewError(provider.ErrInternal, "not implemented yet", false, nil)
 }
+
+*/

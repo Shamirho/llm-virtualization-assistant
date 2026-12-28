@@ -38,7 +38,7 @@ func (p *Provider) Power(ctx context.Context, id string, action provider.PowerAc
 		return nil, mapError(err, fmt.Sprintf("vm %q not found", id))
 	}
 
-	if mvm.Summary.Config.Template {
+	if p.isTemplate(mvm.Summary.Config.Name, mvm.Summary.Config.Template) {
 		return nil, provider.NewError(provider.ErrInvalidState, "cannot run power operations on a template", false, nil)
 	}
 

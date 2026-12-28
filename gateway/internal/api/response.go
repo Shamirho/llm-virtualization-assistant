@@ -82,10 +82,13 @@ func httpStatusForCode(code provider.ErrorCode) int {
 	}
 }
 
-// writeOpResult نتیجهٔ یک عملیات تغییری (OpResult) را به پاسخ استاندارد HTTP تبدیل می‌کند.
 func writeOpResult(w http.ResponseWriter, reqID string, res *provider.OpResult, fallbackDurationMS int64) {
+	writeOpResultStatus(w, http.StatusOK, reqID, res, fallbackDurationMS)
+}
+
+func writeOpResultStatus(w http.ResponseWriter, successCode int, reqID string, res *provider.OpResult, fallbackDurationMS int64) {
 	if res == nil {
-		writeSuccess(w, http.StatusOK, reqID, nil, "", fallbackDurationMS)
+		writeSuccess(w, successCode, reqID, nil, "", fallbackDurationMS)
 		return
 	}
 
@@ -94,7 +97,7 @@ func writeOpResult(w http.ResponseWriter, reqID string, res *provider.OpResult, 
 		duration = fallbackDurationMS
 	}
 
-	statusCode := http.StatusOK
+	statusCode := successCode
 	status := string(provider.OpSucceeded)
 	if res.State == provider.OpPending {
 		statusCode = http.StatusAccepted

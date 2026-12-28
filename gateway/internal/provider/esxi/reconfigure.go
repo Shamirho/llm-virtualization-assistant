@@ -27,7 +27,7 @@ func (p *Provider) Reconfigure(ctx context.Context, id string, spec provider.Res
 	if err != nil {
 		return nil, err
 	}
-	if mvm.Summary.Config.Template {
+	if p.isTemplate(mvm.Summary.Config.Name, mvm.Summary.Config.Template) {
 		return nil, provider.NewError(provider.ErrInvalidState, "cannot reconfigure a template", false, nil)
 	}
 

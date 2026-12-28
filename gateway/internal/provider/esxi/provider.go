@@ -23,14 +23,15 @@ import (
 var _ provider.Provider = (*Provider)(nil)
 
 type Provider struct {
-	cfg    config.ESXiConfig
-	sdkURL *url.URL
-	mu     sync.Mutex
-	client *govmomi.Client
+	cfg              config.ESXiConfig
+	sdkURL           *url.URL
+	allowedTemplates map[string]struct{}
+	mu               sync.Mutex
+	client           *govmomi.Client
 }
 
-// New آدرس SDK و اعتبارنامه را آماده می‌کند؛ اتصال واقعی تنبل (Lazy) انجام می‌شود.
-func New(cfg config.ESXiConfig) (*Provider, error) {
+// New آدرس SDK، اعتبارنامه و فهرست تمپلیت‌های مجاز (برای تشخیص Golden VM در ESXi مستقل) را آماده می‌کند.
+func New(cfg config.ESXiConfig, allowedTemplates []string) (*Provider, error) {
 	if strings.TrimSpace(cfg.URL) == "" {
 		return nil, fmt.Errorf("esxi URL is empty")
 	}
@@ -39,12 +40,19 @@ func New(cfg config.ESXiConfig) (*Provider, error) {
 	if err != nil {
 		return nil, fmt.Errorf("invalid esxi URL: %w", err)
 	}
-	// رمزگذاری ایمن نام کاربری و رمز (برای رمزهای دارای کاراکتر @)
 	u.User = url.UserPassword(cfg.User, cfg.Password.Value())
 
+	tplSet := make(map[string]struct{}, len(allowedTemplates))
+	for _, t := range allowedTemplates {
+		if trimmed := strings.ToLower(strings.TrimSpace(t)); trimmed != "" {
+			tplSet[trimmed] = struct{}{}
+		}
+	}
+
 	return &Provider{
-		cfg:    cfg,
-		sdkURL: u,
+		cfg:              cfg,
+		sdkURL:           u,
+		allowedTemplates: tplSet,
 	}, nil
 }
 
@@ -123,12 +131,12 @@ func (p *Provider) ListVMs(ctx context.Context) ([]provider.VM, error) {
 
 	vms := make([]provider.VM, 0, len(rawVMs))
 	for _, vm := range rawVMs {
-		vms = append(vms, toCommonVM(vm))
+		vms = append(vms, p.toCommonVM(vm))
 	}
 	return vms, nil
 }
 
-// GetVM مشخصات یک VM را با شناسهٔ استاندارد (مثل esxi:1) می‌خواند.
+// GetVM مشخصات یک VM را با شناسهٔ استاندارد (مثل esxi:3) می‌خواند.
 func (p *Provider) GetVM(ctx context.Context, id string) (*provider.VM, error) {
 	nativeID, err := parseNativeID(id)
 	if err != nil {
@@ -151,13 +159,26 @@ func (p *Provider) GetVM(ctx context.Context, id string) (*provider.VM, error) {
 		return nil, mapError(err, fmt.Sprintf("vm %q not found", id))
 	}
 
-	common := toCommonVM(mvm)
+	common := p.toCommonVM(mvm)
 	return &common, nil
 }
 
 // --- توابع کمکی یکسان‌سازی ---
 
-func toCommonVM(vm mo.VirtualMachine) provider.VM {
+// isTemplate در ESXi مستقل علاوه بر پرچم بومی Template، پیشوند tpl- و لیست allowed_templates را هم بررسی می‌کند.
+func (p *Provider) isTemplate(name string, nativeTemplate bool) bool {
+	if nativeTemplate {
+		return true
+	}
+	lower := strings.ToLower(strings.TrimSpace(name))
+	if strings.HasPrefix(lower, "tpl-") {
+		return true
+	}
+	_, ok := p.allowedTemplates[lower]
+	return ok
+}
+
+func (p *Provider) toCommonVM(vm mo.VirtualMachine) provider.VM {
 	return provider.VM{
 		ID:         fmt.Sprintf("esxi:%s", vm.Reference().Value),
 		Name:       vm.Summary.Config.Name,
@@ -165,7 +186,7 @@ func toCommonVM(vm mo.VirtualMachine) provider.VM {
 		PowerState: mapPowerState(vm.Summary.Runtime.PowerState),
 		CPU:        int(vm.Summary.Config.NumCpu),
 		RAMMB:      int(vm.Summary.Config.MemorySizeMB),
-		IsTemplate: vm.Summary.Config.Template,
+		IsTemplate: p.isTemplate(vm.Summary.Config.Name, vm.Summary.Config.Template),
 	}
 }
 
@@ -215,6 +236,7 @@ func mapError(err error, fallbackMsg string) error {
 		strings.Contains(msg, "vmware tools is not running"):
 		return provider.NewError(provider.ErrInvalidState, fallbackMsg, false, err)
 	case strings.Contains(msg, "duplicatename") ||
+		strings.Contains(msg, "filealreadyexists") ||
 		strings.Contains(msg, "already exists"):
 		return provider.NewError(provider.ErrNameConflict, fallbackMsg, false, err)
 	case strings.Contains(msg, "invalidlogin") ||
@@ -231,11 +253,6 @@ func mapError(err error, fallbackMsg string) error {
 	default:
 		return provider.NewError(provider.ErrInternal, fallbackMsg, false, err)
 	}
-}
-
-// متدهای زیر در قدم‌های ۵ تا ۷ پیاده‌سازی می‌شوند.
-func (p *Provider) CloneVM(context.Context, provider.CloneRequest) (*provider.OpResult, error) {
-	return nil, provider.NewError(provider.ErrInternal, "not implemented yet", false, nil)
 }
 
 /*
@@ -262,7 +279,8 @@ func (p *Provider) CloneVM(context.Context, provider.CloneRequest) (*provider.Op
 	func (p *Provider) DeleteSnapshot(context.Context, string, string) (*provider.OpResult, error) {
 		return nil, provider.NewError(provider.ErrInternal, "not implemented yet", false, nil)
 	}
-*/
+
 func (p *Provider) DeleteVM(context.Context, string) (*provider.OpResult, error) {
 	return nil, provider.NewError(provider.ErrInternal, "not implemented yet", false, nil)
 }
+*/
