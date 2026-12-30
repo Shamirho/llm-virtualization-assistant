@@ -28,6 +28,7 @@ func main() {
 	logger := config.NewLogger(cfg.Server.LogLevel, os.Stdout)
 	logger.Info("configuration loaded",
 		"bind", cfg.Server.BindAddr,
+		"audit_log_path", cfg.Server.AuditLogPath,
 		"operations_count", len(cfg.Operations.Operations),
 		"max_vcpu", cfg.LabPolicy.MaxVCPU,
 		"max_ram_mb", cfg.LabPolicy.MaxRAMMB,
@@ -99,10 +100,14 @@ func main() {
 
 	if err := httpServer.Shutdown(shutdownCtx); err != nil {
 		logger.Error("graceful shutdown failed", "error", err)
+		_ = apiServer.Close()
 		os.Exit(1)
 	}
 	if esxiProv != nil {
 		esxiProv.Close(shutdownCtx)
+	}
+	if err := apiServer.Close(); err != nil {
+		logger.Error("failed to close audit log", "error", err)
 	}
 	logger.Info("gateway exited cleanly")
 }

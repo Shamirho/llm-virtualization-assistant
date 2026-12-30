@@ -34,6 +34,7 @@ type Config struct {
 type ServerConfig struct {
 	BindAddr       string
 	LogLevel       string
+	AuditLogPath   string
 	DefaultTimeout time.Duration // ۱۲۰ ثانیه برای عملیات عادی
 	CloneTimeout   time.Duration // ۳۰۰ ثانیه برای Clone
 }
@@ -87,6 +88,7 @@ func Load() (*Config, error) {
 		Server: ServerConfig{
 			BindAddr:       getEnv("GATEWAY_BIND", "127.0.0.1:8080"),
 			LogLevel:       getEnv("GATEWAY_LOG_LEVEL", "info"),
+			AuditLogPath:   getEnv("GATEWAY_AUDIT_LOG_PATH", "logs/gateway_audit.jsonl"),
 			DefaultTimeout: 120 * time.Second,
 			CloneTimeout:   300 * time.Second,
 		},

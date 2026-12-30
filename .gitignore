@@ -21,6 +21,7 @@ coverage.txt
 
 # Raw experiment outputs
 results/raw/
+gateway/logs/
 
 # OS & Editors
 .DS_Store
